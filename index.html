@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> 🌿 Crop Rakshak - Crop Disease Detection</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+   
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        :root {
+            --color-primary: #10B981;
+            --color-secondary: #059669;
+            --color-background: #F0FFF4;
+            --color-text: #1F2937;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--color-background);
+            color: var(--color-text);
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--color-primary);
+            border-radius: 10px;
+        }
+        .btn-primary {
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.5), 0 2px 4px -1px rgba(16, 185, 129, 0.25);
+        }
+        .btn-primary:hover {
+            background-color: var(--color-secondary);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 10px -2px rgba(16, 185, 129, 0.6), 0 4px 6px -2px rgba(16, 185, 129, 0.3);
+        }
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+        }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--color-primary);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .chat-container {
+            height: 400px;
+            overflow-y: auto;
+            border-bottom: 1px solid #E5E7EB;
+        }
+        .message-user {
+            background-color: #DCFCE7;
+            align-self: flex-end;
+        }
+        .message-ai {
+            background-color: #F3F4F6;
+            align-self: flex-start;
+        }
+        .animate-pulse {
+            animation: pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: .5;
+            }
+        }
+    </style>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        window.firebase = {
+            initializeApp, getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, signOut,
+            getFirestore, doc, setDoc, getDoc, setLogLevel
+        };
+    </script>
+</head>
+<body class="min-h-screen flex flex-col">
+    <header class="bg-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex justify-between items-center">
+            <h1 class="text-2xl font-extrabold text-green-700 tracking-tight" id="app-title">Crop Rakshak</h1>
+            <div class="flex items-center space-x-3">
+                <select id="language-selector" onchange="setLanguage(this.value)"
+                    class="p-2 border border-gray-300 rounded-lg text-sm focus:ring-green-500 focus:border-green-500">
+                    <option value="en">English</option>
+                    <option value="hi">हिन्दी</option>
+                    <option value="te">తెలుగు</option>
+                </select>
+            </div>
+        </div>
+    </header>
+    <main class="flex-grow">
+        <div id="login-view" class="flex justify-center items-center min-h-[calc(100vh-64px)] p-4">
+            <div class="bg-white p-8 md:p-10 rounded-xl shadow-2xl w-full max-w-md transform transition-all duration-300">
+                <h2 class="text-3xl font-bold text-center mb-6 text-gray-800" data-lang-key="login_title">Login to Crop Rakshak</h2>
+                <form id="login-form" class="space-y-4">
+                    <div>
+                        <label for="user-name" class="block text-sm font-medium text-gray-700" data-lang-key="login_name_label">Your Name</label>
+                        <input type="text" id="user-name" required placeholder="Enter your full name"
+                               class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-green-500 focus:border-green-500">
+                    </div>
+                    <div>
+                        <label for="user-phone" class="block text-sm font-medium text-gray-700" data-lang-key="login_phone_label">Phone Number</label>
+                        <input type="tel" id="user-phone" required pattern="[0-9]{10}" title="Please enter a 10-digit phone number" placeholder="e.g., 9876543210"
+                               class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-green-500 focus:border-green-500">
+                    </div>
+                    <button type="submit" id="login-btn"
+                            class="btn-primary w-full py-2 px-4 border border-transparent rounded-lg font-semibold text-white bg-green-500 hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">
+                        <span data-lang-key="login_button">Login and Proceed</span>
+                    </button>
+                    <p id="login-error" class="text-red-500 text-sm mt-2 hidden text-center"></p>
+                </form>
+            </div>
+        </div>
+        <div id="main-app-view" class="hidden min-h-[calc(100vh-64px)]">
+            <nav class="bg-white shadow-sm border-b border-gray-200">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="flex justify-between h-14">
+                        <div class="flex space-x-8">
+                            <button onclick="showSection('crops')" class="text-gray-900 hover:text-green-600 px-3 py-2 font-medium text-sm rounded-md transition duration-150" data-lang-key="nav_crops">Types of Crops</button>
+                            <button onclick="showSection('prices')" class="text-gray-900 hover:text-green-600 px-3 py-2 font-medium text-sm rounded-md transition duration-150" data-lang-key="nav_prices">Market Prices</button>
+                            <button onclick="showSection('assistant')" class="text-gray-900 hover:text-green-600 px-3 py-2 font-medium text-sm rounded-md transition duration-150" data-lang-key="nav_assistant">AI Assistant</button>
+                            <button onclick="showSection('about')" class="text-gray-900 hover:text-green-600 px-3 py-2 font-medium text-sm rounded-md transition duration-150" data-lang-key="nav_about">About Us</button>
+                            <button onclick="showSection('how_to_use')" class="text-gray-900 hover:text-green-600 px-3 py-2 font-medium text-sm rounded-md transition duration-150" data-lang-key="nav_how_to_use">How to Use</button>
+                            <button onclick="showSection('contact')" class="text-gray-900 hover:text-green-600 px-3 py-2 font-medium text-sm rounded-md transition duration-150" data-lang-key="nav_contact">Contact Us</button>
+                        </div>
+                        <div class="flex items-center">
+                            <button onclick="handleSignOut()" class="text-red-600 hover:text-red-800 px-3 py-2 font-medium text-sm rounded-md transition duration-150" data-lang-key="nav_sign_out">Sign Out</button>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+            <div class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+                <div class="bg-blue-50 border border-blue-200 text-blue-800 p-4 rounded-xl mb-6 shadow-lg">
+                    <div class="flex justify-between items-center">
+                        <p class="font-semibold text-lg" data-lang-key="weather_title">Current Weather at Your Location:</p>
+                        <span id="weather-icon" class="text-3xl">📡</span>
+                    </div>
+                    <p id="weather-text" class="text-sm mt-1" data-lang-key="weather_location_getting">Getting your location...</p>
+                </div>
+                <div id="content-sections" class="mt-8 space-y-12">
+                    <section id="crops-section" class="active-section">
+                        <h2 class="text-3xl font-bold mb-6 text-green-700" data-lang-key="crops_header">Types of Crops</h2>
+                        <div id="crop-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+                        </div>
+                    </section>
+                    <div id="crop-detail-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-[100] hidden justify-center items-center p-4">
+                        <div class="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 md:p-8">
+                            <div class="flex justify-between items-center border-b pb-4 mb-4">
+                                <h3 id="detail-crop-name" class="text-2xl font-bold text-green-700"></h3>
+                                <button onclick="closeCropDetails()" class="text-gray-500 hover:text-gray-800 text-3xl">&times;</button>
+                            </div>
+                            <div id="detail-content" class="space-y-4 text-gray-700">
+                            </div>
+                        </div>
+                    </div>
+                    <section id="prices-section" class="hidden">
+                        <h2 class="text-3xl font-bold mb-6 text-green-700" data-lang-key="price_page_header">Live Crop Market Prices</h2>
+                        <div class="bg-white p-6 rounded-xl shadow-lg border border-green-100">
+                            <h3 class="text-xl font-bold mb-4 text-gray-800" data-lang-key="price_header">Crop Market Price Search</h3>
+                            <p class="mb-4 text-gray-600" data-lang-key="price_desc">Search for the approximate latest 1kg price of a specific crop.</p>
+                            <div class="flex space-x-2">
+                                <input type="text" id="crop-price-input" 
+                                       class="flex-grow px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-green-500 focus:border-green-500" 
+                                       data-lang-key="price_placeholder" placeholder="Enter crop name (e.g., Sugarcane)">
+                                <button onclick="getMarketPrice()" id="price-btn"
+                                        class="btn-primary flex-shrink-0 px-4 py-2 rounded-lg font-semibold text-white bg-green-500 hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">
+                                    <span data-lang-key="price_button">Get Price</span>
+                                </button>
+                            </div>
+                            <div id="price-results-area" class="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-xl hidden">
+                                <div id="price-loading-indicator" class="flex justify-center hidden">
+                                    <div class="loader w-6 h-6"></div>
+                                    <p class="ml-3 text-green-700 font-medium text-sm" data-lang-key="loading_text_price">Fetching price, please wait...</p>
+                                </div>
+                                <p id="price-output" class="text-lg font-semibold text-gray-800"></p>
+                            </div>
+                        </div>
+                    </section>
+                    <section id="assistant-section" class="hidden space-y-12">
+                        <h2 class="text-3xl font-bold mb-6 text-green-700" data-lang-key="assistant_header">AI & Tools Hub</h2>
+                        <div class="bg-white p-6 rounded-xl shadow-lg border border-green-100">
+                            <h3 class="text-xl font-bold mb-4 text-gray-800">1. Image-Based Disease Detector</h3>
+                            <p class="mb-4 text-gray-600" data-lang-key="assistant_desc">Upload an image of your plant or crop leaf. Our AI model will analyze it to detect the crop type, disease, and provide tailored treatment solutions.</p>
+                            <input type="file" id="disease-image-upload" accept="image/*" class="block w-full text-sm text-gray-500
+                                file:mr-4 file:py-2 file:px-4
+                                file:rounded-lg file:border-0
+                                file:text-sm file:font-semibold
+                                file:bg-green-50 file:text-green-700
+                                hover:file:bg-green-100" />
+                            <div class="mt-4 flex flex-col md:flex-row space-y-4 md:space-y-0 md:space-x-4">
+                                <div id="image-preview-container" class="w-full md:w-1/2 p-4 bg-gray-50 border border-gray-200 rounded-lg flex justify-center items-center h-48 md:h-64 overflow-hidden">
+                                    <img id="image-preview" class="max-h-full max-w-full object-contain hidden" alt="Image Preview">
+                                    <span id="preview-placeholder" class="text-gray-400" data-lang-key="assistant_placeholder">Image Preview Here</span>
+                                </div>
+                                <div class="w-full md:w-1/2 flex items-end">
+                                    <button onclick="detectDisease()" id="detect-btn"
+                                            class="btn-primary w-full py-2 px-4 rounded-lg font-semibold text-white bg-green-500 hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-500 disabled:opacity-50"
+                                            disabled>
+                                        <span data-lang-key="assistant_button">Detect Disease</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="detection-results" class="mt-6 p-4 bg-white border border-gray-200 rounded-xl hidden">
+                                <h3 class="text-xl font-bold mb-3 text-green-600" data-lang-key="assistant_results_title">Detection Results</h3>
+                                <div id="results-content" class="space-y-3">
+                                    <p id="result-crop" class="text-base"><strong data-lang-key="result_crop_label">Crop Identified:</strong> <span class="font-medium">...</span></p>
+                                    <p id="result-disease" class="text-base"><strong data-lang-key="result_disease_label">Disease Detected:</strong> <span class="font-medium">...</span></p>
+                                    <p id="result-solution" class="text-base"><strong data-lang-key="result_solution_label">Recommended Solution:</strong> <span class="font-medium">...</span></p>
+                                </div>
+                            </div>
+                            <div id="loading-indicator" class="mt-4 flex justify-center hidden">
+                                <div class="loader"></div>
+                                <p class="ml-3 text-green-700 font-medium" data-lang-key="loading_text">Analyzing image, please wait...</p>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-lg border border-green-100">
+                            <h3 class="text-xl font-bold mb-4 text-gray-800" data-lang-key="chatbot_header">2. AI Crop Chatbot</h3>
+                            <p class="mb-4 text-gray-600" data-lang-key="chatbot_desc">Ask any agriculture-related doubts (soil, weather, pests, etc.).</p>
+                            <div class="flex flex-col border border-gray-300 rounded-xl overflow-hidden">
+                                <div id="chat-container" class="chat-container p-4 flex flex-col space-y-4">
+                                    <div class="message-ai p-3 rounded-lg max-w-xs md:max-w-md shadow-md text-sm">
+                                        Hello! I'm Crop Rakshak's AI. How can I help you with your farming questions today?
+                                    </div>
+                                </div>
+                                <form id="chat-form" class="flex p-3 bg-gray-50 border-t border-gray-300">
+                                    <input type="text" id="chat-input" 
+                                           class="flex-grow px-3 py-2 border border-gray-300 rounded-l-lg focus:ring-green-500 focus:border-green-500" 
+                                           data-lang-key="chatbot_placeholder" placeholder="Type your question here..." required>
+                                    <button type="button" id="voice-btn" onclick="startVoiceRecognition()" 
+                                            class="flex-shrink-0 px-4 py-2 font-semibold text-white bg-blue-500 hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ml-1">
+                                        <span data-lang-key="voice_btn_title">🎙️ Talk</span>
+                                    </button>
+                                    <button type="submit" id="chat-send-btn"
+                                            class="flex-shrink-0 px-4 py-2 rounded-r-lg font-semibold text-white bg-green-500 hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 ml-1">
+                                        Send
+                                    </button>
+                                </form>
+                            </div>
+                            <div id="chat-loading-indicator" class="mt-3 flex justify-center hidden">
+                                <div class="loader w-5 h-5"></div>
+                                <p class="ml-2 text-green-700 font-medium text-sm">AI is thinking...</p>
+                            </div>
+                        </div>
+                    </section>
+                    <section id="about-section" class="hidden">
+                        <h2 class="text-3xl font-bold mb-6 text-green-700" data-lang-key="about_header">About Crop Rakshak</h2>
+                        <div class="bg-white p-6 rounded-xl shadow-lg text-gray-700 space-y-4">
+                            <p data-lang-key="about_p1">Crop Rakshak is an initiative born from the desire to empower farmers with quick, accurate, and accessible technology. We understand that timely disease detection is crucial for a healthy harvest and sustainable agriculture.</p>
+                            <p data-lang-key="about_p2">Our platform uses advanced Computer Vision and AI, powered by Google's Gemini models, to instantly analyze images of diseased crops. By simply uploading a photo, farmers can receive an immediate diagnosis, identification of the crop, and practical, recommended solutions. Our mission is to protect crops, boost yields, and secure the future of farming.</p>
+                        </div>
+                    </section>
+                    <section id="how_to_use-section" class="hidden">
+                        <h2 class="text-3xl font-bold mb-6 text-green-700" data-lang-key="how_to_use_header">How to Use Crop Rakshak</h2>
+                        <div class="bg-white p-6 rounded-xl shadow-lg text-gray-700 space-y-4">
+                            <ol class="list-decimal list-inside space-y-3">
+                                <li data-lang-key="how_to_use_step1"><strong class="text-green-600">Login:</strong> Use your name and phone number to securely access the main dashboard.</li>
+                                <li data-lang-key="how_to_use_step2"><strong class="text-green-600">Change Language:</strong> Select your preferred language (English, Hindi, Telugu) from the top right corner.</li>
+                                <li data-lang-key="how_to_use_step3"><strong class="text-green-600">Browse Crops:</strong> Visit the "Types of Crops" section to learn about common crops, their ideal conditions, and prevention measures.</li>
+                                <li data-lang-key="how_to_use_step4"><strong class="text-green-600">AI Detection:</strong> Navigate to the "AI Assistant." Click 'Choose File' and upload a clear, focused image of the affected leaf or plant section.</li>
+                                <li data-lang-key="how_to_use_step5"><strong class="text-green-600">Get Solutions:</strong> Click "Detect Disease." The AI will instantly tell you the crop, the disease, and a recommended solution.</li>
+                            </ol>
+                        </div>
+                    </section>
+                    <section id="contact-section" class="hidden">
+                        <h2 class="text-3xl font-bold mb-6 text-green-700" data-lang-key="contact_header">Contact Us</h2>
+                        <div class="bg-white p-6 rounded-xl shadow-lg text-gray-700 space-y-4">
+                            <p data-lang-key="contact_p1">We are here to support you in protecting your crops. Reach out to us for any technical assistance or agricultural queries.</p>
+                            <ul class="space-y-2">
+                                <li data-lang-key="contact_email"><strong class="text-green-600">Email:</strong> support@croprakshak.in</li>
+                                <li data-lang-key="contact_phone"><strong class="text-green-600">Phone:</strong> +91 800-CROPS (For India)</li>
+                                <li data-lang-key="contact_address"><strong class="text-green-600">Address:</strong> Agri-Tech Innovation Hub, Bangalore, India</li>
+                            </ul>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </main>
+    <footer class="bg-gray-800 text-white py-4 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center text-sm">
+            &copy; 2025 Crop Rakshak. <span data-lang-key="footer_rights">All rights reserved. Empowering Farmers with AI.</span>
+        </div>
+    </footer>
+    <script>
+        let app, db, auth;
+        let userId = '';
+        let isDemoMode = false;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-crop-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initialAuthToken : null;
+        
+        let currentLang = 'en';
+        let chatHistory = [];
+        let recognition = null;
+        const translations = {
+            en: {
+                app_title: "Crop Rakshak",
+                login_title: "Login to Crop Rakshak",
+                login_name_label: "Your Name",
+                login_phone_label: "Phone Number",
+                login_button: "Login and Proceed",
+                login_phone_error: "Please enter a valid 10-digit phone number.",
+                nav_crops: "Types of Crops",
+                nav_prices: "Market Prices",
+                nav_assistant: "AI Assistant",
+                nav_about: "About Us",
+                nav_how_to_use: "How to Use",
+                nav_contact: "Contact Us",
+                nav_sign_out: "Sign Out",
+                weather_title: "Current Weather at Your Location:",
+                weather_location_getting: "Getting your location...",
+                weather_location_failed: "Location access denied. Showing general forecast:",
+                crops_header: "Types of Crops",
+                assistant_header: "AI & Tools Hub",
+                assistant_desc: "Upload an image of your plant or crop leaf. Our AI model will analyze it to detect the crop type, disease, and provide tailored treatment solutions.",
+                assistant_placeholder: "Image Preview Here",
+                assistant_button: "Detect Disease",
+                assistant_results_title: "Detection Results",
+                result_crop_label: "Crop Identified:",
+                result_disease_label: "Disease Detected:",
+                result_solution_label: "Recommended Solution:",
+                loading_text: "Analyzing image, please wait...",
+                loading_text_price: "Fetching price, please wait...",
+                about_header: "About Crop Rakshak",
+                about_p1: "Crop Rakshak is an initiative born from the desire to empower farmers with quick, accurate, and accessible technology. We understand that timely disease detection is crucial for a healthy harvest and sustainable agriculture.",
+                about_p2: "Our platform uses advanced Computer Vision and AI, powered by Google's Gemini models, to instantly analyze images of diseased crops. By simply uploading a photo, farmers can receive an immediate diagnosis, identification of the crop, and practical, recommended solutions. Our mission is to protect crops, boost yields, and secure the future of farming.",
+                how_to_use_header: "How to Use Crop Rakshak",
+                how_to_use_step1: "<strong>Login:</strong> Use your name and phone number to securely access the main dashboard.",
+                how_to_use_step2: "<strong>Change Language:</strong> Select your preferred language (English, Hindi, Telugu) from the top right corner.",
+                how_to_use_step3: "<strong>Browse Crops:</strong> Visit the \"Types of Crops\" section to learn about common crops, their ideal conditions, and prevention measures.",
+                how_to_use_step4: "<strong>AI Detection:</strong> Navigate to the \"AI Assistant.\" Click 'Choose File' and upload a clear, focused image of the affected leaf or plant section.",
+                how_to_use_step5: "<strong>Get Solutions:</strong> Click \"Detect Disease.\" The AI will instantly tell you the crop, the disease, and a recommended solution.",
+                contact_header: "Contact Us",
+                contact_p1: "We are here to support you in protecting your crops. Reach out to us for any technical assistance or agricultural queries.",
+                contact_email: "<strong>Email:</strong> support@croprakshak.in",
+                contact_phone: "<strong>Phone:</strong> +91 800-CROPS (For India)",
+                contact_address: "<strong>Address:</strong> Agri-Tech Innovation Hub, Bangalore, India",
+                footer_rights: "All rights reserved. Empowering Farmers with AI.",
+                detail_diseases: "Common Diseases & Prevention",
+                detail_pesticides: "Pesticide Recommendations",
+                detail_cropping: "When to Crop (Season/Timing)",
+                detail_soil: "Ideal Soil & Conditions",
+                detail_methods: "Cultivation Methods",
+                detail_side_effects: "Side Effects/Cautions (Pesticides)",
+                detail_read_more: "Read More",
+                weather_clear: "Clear sky, 28°C. Humidity: 65%. Wind: 12 km/h. Good day for field work!",
+                weather_rain: "Rain expected, 24°C. Humidity: 80%. Wind: 8 km/h. Prepare for drainage.",
+                weather_cloudy: "Cloudy day, 26°C. Humidity: 70%. Wind: 10 km/h. Keep an eye on moisture levels.",
+                chatbot_header: "2. AI Crop Chatbot",
+                chatbot_desc: "Ask any agriculture-related doubts (soil, weather, pests, etc.).",
+                chatbot_placeholder: "Type your question here...",
+                price_page_header: "Live Crop Market Prices",
+                price_header: "Crop Market Price Search",
+                price_desc: "Search for the approximate latest 1kg price of a specific crop.",
+                price_placeholder: "Enter crop name (e.g., Sugarcane)",
+                price_button: "Get Price",
+                price_result_label: "Latest Price:",
+                price_error: "Could not fetch price. Please refine your query.",
+                price_not_crop: "I can only provide market prices for crops.",
+                image_not_crop: "This does not appear to be a crop. Please upload a plant image.",
+                voice_btn_title: "🎙️ Talk",
+            },
+            hi: {
+                app_title: "फसल रक्षक",
+                login_title: "फसल रक्षक में लॉगिन करें",
+                login_name_label: "आपका नाम",
+                login_phone_label: "फ़ोन नंबर",
+                login_button: "लॉगिन करें और आगे बढ़ें",
+                login_phone_error: "कृपया 10 अंकों का वैध फ़ोन नंबर दर्ज करें।",
+                nav_crops: "फसलों के प्रकार",
+                nav_prices: "बाजार मूल्य",
+                nav_assistant: "एआई सहायक",
+                nav_about: "हमारे बारे में",
+                nav_how_to_use: "कैसे उपयोग करें",
+                nav_contact: "संपर्क करें",
+                nav_sign_out: "साइन आउट",
+                weather_title: "आपके स्थान का वर्तमान मौसम:",
+                weather_location_getting: "आपका स्थान प्राप्त किया जा रहा है...",
+                weather_location_failed: "स्थान तक पहुंच अस्वीकृत। सामान्य पूर्वानुमान प्रदर्शित किया जा रहा है:",
+                crops_header: "फसलों के प्रकार",
+                assistant_header: "एआई और उपकरण केंद्र",
+                assistant_desc: "अपने पौधे या फसल के पत्ते की एक तस्वीर अपलोड करें। हमारा एआई मॉडल फसल के प्रकार, रोग का पता लगाने और अनुकूलित उपचार समाधान प्रदान करने के लिए इसका विश्लेषण करेगा।",
+                assistant_placeholder: "छवि पूर्वावलोकन यहाँ",
+                assistant_button: "रोग का पता लगाएँ",
+                assistant_results_title: "पहचान परिणाम",
+                result_crop_label: "पहचान की गई फसल:",
+                result_disease_label: "रोग का पता चला:",
+                result_solution_label: "अनुशंसित समाधान:",
+                loading_text: "छवि का विश्लेषण हो रहा है, कृपया प्रतीक्षा करें...",
+                loading_text_price: "मूल्य प्राप्त किया जा रहा है, कृपया प्रतीक्षा करें...",
+                about_header: "फसल रक्षक के बारे में",
+                about_p1: "फसल रक्षक किसानों को त्वरित, सटीक और सुलभ तकनीक के साथ सशक्त बनाने की इच्छा से पैदा हुई एक पहल है। हम समझते हैं कि स्वस्थ फसल और टिकाऊ कृषि के लिए समय पर रोग का पता लगाना महत्वपूर्ण है।",
+                about_p2: "हमारा प्लेटफ़ॉर्म गूगल के जेमिनी मॉडल द्वारा संचालित उन्नत कंप्यूटर विज़न और एआई का उपयोग करके रोगग्रस्त फसलों की छवियों का तुरंत विश्लेषण करता है। बस एक तस्वीर अपलोड करके, किसान तत्काल निदान, फसल की पहचान और व्यावहारिक, अनुशंसित समाधान प्राप्त कर सकते हैं। हमारा मिशन फसलों की रक्षा करना, उपज बढ़ाना और खेती के भविष्य को सुरक्षित करना है।",
+                how_to_use_header: "फसल रक्षक का उपयोग कैसे करें",
+                how_to_use_step1: "<strong>लॉगिन:</strong> मुख्य डैशबोर्ड तक सुरक्षित रूप से पहुंचने के लिए अपने नाम और फ़ोन नंबर का उपयोग करें।",
+                how_to_use_step2: "<strong>भाषा बदलें:</strong> ऊपरी दाएं कोने से अपनी पसंदीदा भाषा (अंग्रेजी, हिंदी, तेलुगु) चुनें।",
+                how_to_use_step3: "<strong>फसलें ब्राउज़ करें:</strong> सामान्य फसलों, उनकी आदर्श स्थितियों और रोकथाम के उपायों के बारे में जानने के लिए 'फसलों के प्रकार' अनुभाग पर जाएँ।",
+                how_to_use_step4: "<strong>एआई पहचान:</strong> 'एआई सहायक' पर जाएँ। 'फ़ाइल चुनें' पर क्लिक करें और प्रभावित पत्ती या पौधे के हिस्से की एक स्पष्ट, केंद्रित छवि अपलोड करें।",
+                how_to_use_step5: "<strong>समाधान प्राप्त करें:</strong> 'रोग का पता लगाएँ' पर क्लिक करें। एआई तुरंत आपको फसल, रोग और एक अनुशंसित समाधान बताएगा।",
+                contact_header: "हमसे संपर्क करें",
+                contact_p1: "हम आपकी फसलों की रक्षा में आपका समर्थन करने के लिए यहां हैं। किसी भी तकनीकी सहायता या कृषि संबंधी प्रश्नों के लिए हमसे संपर्क करें।",
+                contact_email: "<strong>ईमेल:</strong> support@croprakshak.in",
+                contact_phone: "<strong>फ़ोन:</strong> +91 800-CROPS (भारत के लिए)",
+                contact_address: "<strong>पता:</strong> एग्री-टेक इनोवेशन हब, बैंगलोर, भारत",
+                footer_rights: "सभी अधिकार सुरक्षित। एआई के साथ किसानों को सशक्त बनाना।",
+                detail_diseases: "सामान्य रोग और रोकथाम",
+                detail_pesticides: "कीटनाशक सिफारिशें",
+                detail_cropping: "फसल कब काटें (मौसम/समय)",
+                detail_soil: "आदर्श मिट्टी और स्थितियाँ",
+                detail_methods: "खेती के तरीके",
+                detail_side_effects: "दुष्प्रभाव/सावधानियाँ (कीटनाशक)",
+                detail_read_more: "और पढ़ें",
+                weather_clear: "साफ़ आसमान, 28°C। आर्द्रता: 65%। हवा: 12 किमी/घंटा। खेत के काम के लिए अच्छा दिन!",
+                weather_rain: "बारिश की उम्मीद है, 24°C। आर्द्रता: 80%। हवा: 8 किमी/घंटा। जल निकासी के लिए तैयारी करें।",
+                weather_cloudy: "बादल छाए रहेंगे, 26°C। आर्द्रता: 70%। हवा: 10 किमी/घंटा। नमी के स्तर पर नज़र रखें।",
+                chatbot_header: "2. एआई फसल चैटबॉट",
+                chatbot_desc: "खेती से संबंधित कोई भी संदेह पूछें (मिट्टी, मौसम, कीट, आदि)।",
+                chatbot_placeholder: "अपना प्रश्न यहाँ टाइप करें...",
+                price_page_header: "लाइव फसल बाजार मूल्य",
+                price_header: "फसल बाजार मूल्य खोज",
+                price_desc: "किसी विशिष्ट फसल के नवीनतम 1 किलोग्राम मूल्य की खोज करें।",
+                price_placeholder: "फसल का नाम दर्ज करें (उदाहरण: गन्ना)",
+                price_button: "मूल्य प्राप्त करें",
+                price_result_label: "नवीनतम मूल्य:",
+                price_error: "मूल्य प्राप्त नहीं किया जा सका। कृपया अपना प्रश्न परिष्कृत करें।",
+                price_not_crop: "मैं केवल फसलों के बाजार मूल्य प्रदान कर सकता हूँ।",
+                image_not_crop: "यह एक फसल नहीं लगती है। कृपया एक पौधे की छवि अपलोड करें।",
+                voice_btn_title: "🎙️ बोलें",
+            },
+            te: {
+                app_title: "పంట రక్షక్",
+                login_title: "పంట రక్షక్‌కి లాగిన్ చేయండి",
+                login_name_label: "మీ పేరు",
+                login_phone_label: "ఫోన్ నంబర్",
+                login_button: "లాగిన్ చేసి కొనసాగండి",
+                login_phone_error: "దయచేసి చెల్లుబాటు అయ్యే 10-అంకెల ఫోన్ నంబర్‌ను నమోదు చేయండి.",
+                nav_crops: "పంటల రకాలు",
+                nav_prices: "మార్కెట్ ధరలు",
+                nav_assistant: "AI అసిస్టెంట్",
+                nav_about: "మా గురించి",
+                nav_how_to_use: "ఎలా ఉపయోగించాలి",
+                nav_contact: "మమ్మల్ని సంప్రదించండి",
+                nav_sign_out: "సైన్ అవుట్",
+                weather_title: "మీ స్థానంలో ప్రస్తుత వాతావరణం:",
+                weather_location_getting: "మీ స్థానాన్ని పొందుతోంది...",
+                weather_location_failed: "స్థాన యాక్సెస్ తిరస్కరించబడింది. సాధారణ సూచనను చూపుతోంది:",
+                crops_header: "పంటల రకాలు",
+                assistant_header: "AI & టూల్స్ హబ్",
+                assistant_desc: "మీ మొక్క లేదా పంట ఆకు యొక్క చిత్రాన్ని అప్‌లోడ్ చేయండి. మా AI మోడల్ పంట రకం, వ్యాధిని గుర్తించడానికి మరియు అనుకూలీకరించిన చికిత్సా పరిష్కారాలను అందించడానికి దానిని విశ్లేషిస్తుంది.",
+                assistant_placeholder: "చిత్ర ప్రివ్యూ ఇక్కడ",
+                assistant_button: "వ్యాధిని గుర్తించండి",
+                assistant_results_title: "గుర్తింపు ఫలితాలు",
+                result_crop_label: "గుర్తించబడిన పంట:",
+                result_disease_label: "గుర్తించిన వ్యాధి:",
+                result_solution_label: "సిఫార్సు చేయబడిన పరిష్కారం:",
+                loading_text: "చిత్రాన్ని విశ్లేషిస్తోంది, దయచేసి వేచి ఉండండి...",
+                loading_text_price: "ధరను పొందుతోంది, దయచేసి వేచి ఉండండి...",
+                about_header: "పంట రక్షక్ గురించి",
+                about_p1: "రైతులకు త్వరిత, ఖచ్చితమైన మరియు అందుబాటులో ఉండే సాంకేతికతతో అధికారం కల్పించాలనే కోరికతో పంట రక్షక్ అనే ఈ చొరవ ప్రారంభించబడింది. ఆరోగ్యకరమైన పంట మరియు స్థిరమైన వ్యవసాయం కోసం సకాలంలో వ్యాధిని గుర్తించడం చాలా కీలకమని మేము అర్థం చేసుకున్నాము.",
+                about_p2: "మా వేదిక గూగుల్ యొక్క జెమిని మోడల్‌ల ద్వారా ఆధారితమైన అధునాతన కంప్యూటర్ విజన్ మరియు AIని ఉపయోగించి వ్యాధి సోకిన పంటల చిత్రాలను తక్షణమే విశ్లేషిస్తుంది. కేవలం ఒక ఫోటోను అప్‌లోడ్ చేయడం ద్వారా, రైతులు తక్షణ రోగ నిర్ధారణ, పంట గుర్తింపు మరియు ఆచరణాత్మక, సిఫార్సు చేయబడిన పరిష్కారాలను పొందవచ్చు. పంటలను రక్షించడం, దిగుబడిని పెంచడం మరియు వ్యవసాయ భవిష్యత్తును సురక్షితం చేయడం మా లక్ష్యం.",
+                how_to_use_header: "పంట రక్షక్ ఉపయోగించండి",
+                how_to_use_step1: "<strong>లాగిన్:</strong> ప్రధాన డాష్‌బోర్డ్‌ను సురక్షితంగా యాక్సెస్ చేయడానికి మీ పేరు మరియు ఫోన్ నంబర్‌ను ఉపయోగించండి.",
+                how_to_use_step2: "<strong>భాష మార్చండి:</strong> పై కుడి మూలలో నుండి మీకు ఇష్టమైన భాషను (ఇంగ్లీష్, హిందీ, తెలుగు) ఎంచుకోండి।",
+                how_to_use_step3: "<strong>పంటలు బ్రౌజ్ చేయండి:</strong> సాధారణ పంటలు, వారి ఆదర్శ పరిస్థితులు మరియు నివారణ చర్యల గురించి తెలుసుకోవడానికి 'పంటల రకాలు' విభాగాన్ని సందర్శించండి।",
+                how_to_use_step4: "<strong>AI గుర్తింపు:</strong> 'AI అసిస్టెంట్'కి నావిగేట్ చేయండి. 'ఫైల్‌ను ఎంచుకోండి' క్లిక్ చేసి, ప్రభావిత ఆకు లేదా మొక్క భాగానికి సంబంధించిన స్పష్టమైన, కేంద్రీకృత చిత్రాన్ని అప్‌లోడ్ చేయండి।",
+                how_to_use_step5: "<strong>పరిష్కారాలను పొందండి:</strong> 'వ్యాధిని గుర్తించండి' క్లిక్ చేయండి. AI తక్షణమే మీకు పంట, వ్యాధి మరియు ఒక అనుకూలీకరించబడిన పరిష్కారాన్ని తెలియజేస్తుంది।",
+                contact_header: "మమ్మల్ని సంప్రదించండి",
+                contact_p1: "మీ పంటలను రక్షించడంలో మీకు మద్దతు ఇవ్వడానికి మేము ఇక్కడ ఉన్నాము. ఏదైనా సాంకేతిక సహాయం లేదా వ్యవసాయ ప్రశ్నల కోసం మమ్మల్ని సంప్రదించండి।",
+                contact_email: "<strong>ఇమెయిల్:</strong> support@croprakshak.in",
+                contact_phone: "<strong>ఫోన్:</strong> +91 800-CROPS (భారతదేశం కోసం)",
+                contact_address: "<strong>చిరునామా:</strong> అగ్రి-టెక్ ఇన్నోవేషన్ హబ్, బెంగళూరు, భారతదేశం",
+                footer_rights: "అన్ని హక్కులు రిజర్వ్ చేయబడ్డాయి. AIతో రైతులకు అధికారం కల్పించడం।",
+                detail_diseases: "సాధారణ వ్యాధులు & నివారణ",
+                detail_pesticides: "పురుగుమందుల సిఫార్సులు",
+                detail_cropping: "పంట కోయడానికి సమయం (సీజన్/సమయం)",
+                detail_soil: "ఆదర్శ నేల & పరిస్థితులు",
+                detail_methods: "సాగు పద్ధతులు",
+                detail_side_effects: "దుష్ప్రభావాలు/జాగ్రత్తలు (పురుగుమందులు)",
+                detail_read_more: "మరింత చదవండి",
+                weather_clear: "పొడి వాతావరణం, 28°C. తేమ: 65%. గాలి: 12 కిమీ/గం. పొలం పనికి మంచి రోజు!",
+                weather_rain: "వర్షం ఆశించబడుతుంది, 24°C. తేమ: 80%. గాలి: 8 కిమీ/గం. నీటి పారుదల కోసం సిద్ధం చేయండి.",
+                weather_cloudy: "మేఘావృతమైన రోజు, 26°C. తేమ: 70%. గాలి: 10 కిమీ/గం. తేమ స్థాయిలను గమనించండి।",
+                chatbot_header: "2. AI పంట చాట్‌బాట్",
+                chatbot_desc: "వ్యవసాయ సంబంధిత సందేహాలను అడగండి (నేల, వాతావరణం, తెగుళ్లు మొదలైనవి).",
+                chatbot_placeholder: "మీ ప్రశ్నను ఇక్కడ టైప్ చేయండి...",
+                price_page_header: "ప్రత్యక్ష పంట మార్కెట్ ధరలు",
+                price_header: "పంట మార్కెట్ ధర శోధన",
+                price_desc: "ఒక నిర్దిష్ట పంట యొక్క సుమారు తాజా 1 కిలో ధర కోసం శోధించండి.",
+                price_placeholder: "పంట పేరును నమోదు చేయండి (ఉదా: చెరకు)",
+                price_button: "ధర పొందండి",
+                price_result_label: "తాజా ధర:",
+                price_error: "ధరను పొందలేకపోయింది. దయచేసి మీ ప్రశ్నను మెరుగుపరచండి.",
+                price_not_crop: "నేను పంటల మార్కెట్ ధరలను మాత్రమే అందించగలను.",
+                image_not_crop: "ఇది పంటలా కనిపించడం లేదు. దయచేసి మొక్క చిత్రాన్ని అప్‌లోడ్ చేయండి.",
+                voice_btn_title: "🎙️ మాట్లాడండి",
+            }
+        };
+        const cropData = [
+            { id: 1, name: "Rice", hindi: "चावल", telugu: "వరి", image: "rice.jpeg",
+              details: { en: { about: "Rice is the most important staple food for a large part of the world's human population, especially in Asia. It is a grain of the grass species *Oryza sativa*.", diseases: "Blast, Bacterial Blight, Sheath Rot. Prevention: Use resistant varieties, timely fungicide application (Tricyclazole for Blast).", pesticides: "Azoxystrobin, Benomyl.", cropping: "Kharif and Rabi seasons (June-November and Nov-April).", soil: "Clay or clay-loam soil with high water retention.", methods: "Transplanting (Paddy) or Direct Seeded Rice (DSR).", side_effects: "Avoid direct contact with Azoxystrobin; follow all safety guidelines.", } } },
+            { id: 2, name: "Wheat", hindi: "गेहूँ", telugu: "గోధుమ", image: "wheat.jpeg",
+              details: { en: { about: "Wheat is a cereal grain, one of the first crops to be domesticated. It is grown on more land area than any other food crop.", diseases: "Rust (Leaf, Stem, Stripe), Loose Smut. Prevention: Early sowing, using certified seeds, fungicide application (Propiconazole).", pesticides: "Tebuconazole, Propiconazole.", cropping: "Rabi season (October-March).", soil: "Loamy soil, well-drained but fertile.", methods: "Drilling or broadcast sowing.", side_effects: "Ensure proper ventilation when applying Tebuconazole.", } } },
+            { id: 3, name: "Maize", hindi: "मक्का", telugu: "మొక్కజొన్న", image: "maize.jpeg",
+              details: { en: { about: "Maize, also known as corn, is a large grain plant domesticated by indigenous peoples in Mesoamerica. It is the most widely produced cereal in the world.", diseases: "Northern Corn Leaf Blight, Stalk Rot. Prevention: Crop rotation, residue management, deep plowing.", pesticides: "Pyraclostrobin, Mancozeb.", cropping: "Kharif (June-October) and some areas Rabi.", soil: "Deep, fertile, well-drained loamy soil.", methods: "Sowing at optimal depth and spacing.", side_effects: "Mancozeb requires safety gloves and mask during handling.", } } },
+            { id: 4, name: "Cotton", hindi: "कपास", telugu: "పత్తి", image: "cotton.jpeg",
+              details: { en: { about: "Cotton is a soft, fluffy staple fiber that grows in a boll around the seeds of the cotton plant. The fiber is almost pure cellulose.", diseases: "Bacterial Blight, Boll Rot. Prevention: Seed treatment, control of sucking pests, proper drainage.", pesticides: "Copper oxychloride (for Blight), Acephate (for pests).", cropping: "April-May sowing, harvest from October.", soil: "Black cotton soil (Regur), clay-loam.", methods: "Dibbling or ridge/furrow planting.", side_effects: "Copper compounds can be phytotoxic if used excessively.", } } },
+            { id: 5, name: "Potato", hindi: "आलू", telugu: "బంగాళాదుంప", image: "potato.jpeg",
+              details: { en: { about: "The potato is a starchy root vegetable native to the Americas. It is the world's fourth-largest food crop.", diseases: "Late Blight, Early Blight. Prevention: Use healthy seed tubers, haulm destruction, protective fungicide application (Chlorothalonil).", pesticides: "Chlorothalonil, Metalaxyl.", cropping: "August-October (Autumn crop).", soil: "Sandy loam or medium loam soil.", methods: "Planting whole or cut tubers in ridges.", side_effects: "Avoid spraying Chlorothalonil when temperatures are high.", } } },
+            { id: 6, name: "Sugarcane", hindi: "गन्ना", telugu: "చెరకు", image: "sc.jpeg",
+              details: { en: { about: "Sugarcane is a tall, perennial grass native to tropical regions. It is the world's largest crop by production quantity.", diseases: "Red Rot, Smut. Prevention: Planting healthy setts, hot water treatment of setts, rogueing diseased clumps.", pesticides: "Carbendazim (sett treatment), biological control for pests.", cropping: "Year-round, major planting season is February-March.", soil: "Heavy clay-loam to lighter loam soils.", methods: "Trench planting or flat planting.", side_effects: "Carbendazim is a broad-spectrum fungicide; use cautiously near water bodies.", } } },
+            { id: 7, name: "Tomato", hindi: "टमाटर", telugu: "టమాటా", image: "tomato.jpeg",
+              details: { en: { about: "The tomato is a fruit from the nightshade family, eaten worldwide. It is a perennial grown as an annual.", diseases: "Bacterial Spot, Late Blight, Leaf Curl Virus. Prevention: Virus-free seedlings, insecticide for vectors (Leaf Curl), copper-based fungicides.", pesticides: "Copper Hydroxide, Azoxystrobin, Imidacloprid (for pests).", cropping: "Throughout the year (main seasons are June and October).", soil: "Well-drained, sandy loam to clay loam.", methods: "Transplanting seedlings to beds.", side_effects: "Imidacloprid is toxic to bees; apply in the evening.", } } },
+            { id: 8, name: "Chilli", hindi: "मिर्च", telugu: "మిరప", image: "chilli.jpeg",
+              details: { en: { about: "Chilli peppers, or just chillies, are the fruit of plants from the genus *Capsicum*. They are native to the Americas.", diseases: "Leaf Curl Virus, Dieback (Anthracnose), Damping Off. Prevention: Remove infected plants, seed treatment, fungicidal sprays.", pesticides: "Mancozeb (for Dieback), Acetamiprid (for vectors).", cropping: "June-July and September-October.", soil: "Well-drained, black clay soil or loamy soil.", methods: "Transplanting seedlings.", side_effects: "Acetamiprid is systemic; avoid application close to harvest.", } } },
+            { id: 9, name: "Groundnut", hindi: "मूंगफली", telugu: "వేరుశెనగ", image: "nut.jpeg",
+              details: { en: { about: "The groundnut (peanut) is a crop mainly grown for its edible seeds. It is a legume native to South America.", diseases: "Early/Late Leaf Spot, Rust. Prevention: Crop rotation, seed treatment, timely fungicide application (Chlorothalonil).", pesticides: "Chlorothalonil, Hexaconazole.", cropping: "Kharif (June-July) and Summer.", soil: "Well-drained, sandy loam.", methods: "Sowing seeds directly at proper depth.", side_effects: "Handle fungicides carefully to prevent skin irritation.", } } },
+            { id: 10, name: "Tea", hindi: "चाय", telugu: "తేయాకు", image: "tea.jpeg",
+              details: { en: { about: "Tea is an aromatic beverage commonly prepared by pouring hot or boiling water over cured leaves of the *Camellia sinensis*.", diseases: "Blister Blight, Red Rust. Prevention: Pruning, shade regulation, copper fungicide application.", pesticides: "Copper oxychloride (for Blight), sulphur dust (for mites).", cropping: "Continuous plucking of new shoots.", soil: "Acidic, well-drained, deep friable loam.", methods: "Contour planting, regular pruning.", side_effects: "Copper compounds residue must be managed carefully for human consumption.", } } },
+            { id: 11, name: "Coffee", hindi: "कॉफी", telugu: "కాఫీ", image: "coffee.jpeg",
+              details: { en: { about: "Coffee is a brewed drink prepared from roasted coffee beans, the seeds of berries from certain *Coffea* species.", diseases: "Coffee Rust, Black Rot. Prevention: Proper spacing, pruning, use of Bordeaux mixture or copper oxychloride.", pesticides: "Copper oxychloride, Hexaconazole.", cropping: "Picking ripe cherries during October-March.", soil: "Deep, rich, well-drained loamy soil, slightly acidic.", methods: "Basket-type pruning, shade management.", side_effects: "Follow strict residue limits for export produce.", } } },
+            { id: 12, name: "Banana", hindi: "केला", telugu: "అరటి", image: "banana.jpeg",
+              details: { en: { about: "Banana is the common name for herbaceous plants of the genus *Musa* and for the fruit they produce.", diseases: "Sigatoka Leaf Spot, Panama Wilt (Fusarium Wilt). Prevention: Removal of diseased leaves, use of resistant varieties, drainage.", pesticides: "Azoxystrobin (for Sigatoka), soil solarization (for Wilt).", cropping: "Continuous, harvest 9-12 months after planting.", soil: "Rich, well-drained soil with plenty of organic matter.", methods: "Tissue culture planting material, drip irrigation.", side_effects: "Regular use of fungicides can lead to resistance; alternate chemicals.", } } },
+            { id: 13, name: "Mango", hindi: "आम", telugu: "మామిడి", image: "mango.jpeg",
+              details: { en: { about: "The mango is a stone fruit produced from numerous species of tropical trees. It is the national fruit of India.", diseases: "Anthracnose, Powdery Mildew, Malformation. Prevention: Pruning, timely fungicidal sprays (Sulphur or Dinocap).", pesticides: "Sulphur dust, Dinocap, Hexaconazole.", cropping: "April to July.", soil: "Deep, well-drained loamy soil.", methods: "Grafting for propagation, canopy management.", side_effects: "Sulphur dust can cause leaf burn in high temperatures.", } } },
+            { id: 14, name: "Coconut", hindi: "नारियल", telugu: "కొబ్బరి", image: "coconut.jpeg",
+              details: { en: { about: "The coconut palm is a member of the palm tree family. It is the only species of the genus *Cocos*.", diseases: "Bud Rot, Root Wilt. Prevention: Good sanitation, removal of affected palms (for Wilt), systemic fungicides (Copper oxychloride for Rot).", pesticides: "Copper oxychloride, neem-based pesticides.", cropping: "Continuous bearing, harvesting 4-6 times a year.", soil: "Sandy soil near sea coasts, or loamy soil.", methods: "Basin irrigation, intercropping.", side_effects: "Use neem oil as a bio-pesticide to reduce chemical usage.", } } },
+            { id: 15, name: "Mustard", hindi: "सरसों", telugu: "ఆవాలు", image: "mustard.jpeg",
+              details: { en: { about: "Mustard is a type of plant in the family *Brassicaceae*. It is cultivated for its oil-rich seeds.", diseases: "White Rust, Alternaria Blight. Prevention: Deep summer ploughing, crop rotation, timely sowing, fungicidal sprays.", pesticides: "Mancozeb, Metalaxyl + Mancozeb.", cropping: "Rabi season (October-February).", soil: "Loamy soil, well-drained.", methods: "Sowing in rows, timely irrigation.", side_effects: "Follow pre-harvest intervals for all pesticide applications.", } } },
+        ];
+        window.initFirebase = async () => {
+            try {
+                if (firebaseConfig) {
+                    firebase.setLogLevel('debug');
+                    app = firebase.initializeApp(firebaseConfig);
+                    db = firebase.getFirestore(app);
+                    auth = firebase.getAuth(app);
+                    
+                    firebase.onAuthStateChanged(auth, async (user) => {
+                        if (user) {
+                            userId = user.uid;
+                            if (initialAuthToken) {
+                                await firebase.signInWithCustomToken(auth, initialAuthToken);
+                            } else {
+                                await firebase.signInAnonymously(auth);
+                            }
+                            await checkLoginData(); 
+                        } else {
+                            await firebase.signInAnonymously(auth);
+                        }
+                    });
+                } else {
+                    console.error("Firebase config is missing. Running in DEMO mode.");
+                    isDemoMode = true;
+                    userId = crypto.randomUUID();
+                    showLogin();
+                }
+            } catch (error) {
+                console.error("Error initializing or authenticating Firebase. Running in DEMO mode:", error);
+                isDemoMode = true;
+                if(auth) await firebase.signInAnonymously(auth);
+                showLogin();
+            }
+        };
+        async function checkLoginData() {
+            if (!db || !userId || isDemoMode) {
+                showLogin();
+                return;
+            }
+            const userDocRef = firebase.doc(db, `artifacts/${appId}/users/${userId}/profiles/user_data`);
+            try {
+                const docSnap = await firebase.getDoc(userDocRef);
+                if (docSnap.exists() && docSnap.data().name && docSnap.data().phone) {
+                    showMainApp();
+                } else {
+                    showLogin();
+                }
+            } catch (error) {
+                console.error("Error checking login data:", error);
+                showLogin();
+            }
+        }
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('user-name').value.trim();
+            const phone = document.getElementById('user-phone').value.trim();
+            const errorElement = document.getElementById('login-error');
+            errorElement.classList.add('hidden');
+            document.getElementById('login-btn').disabled = true;
+            if (!name) {
+                errorElement.textContent = "Please enter your name.";
+                errorElement.classList.remove('hidden');
+                document.getElementById('login-btn').disabled = false;
+                return;
+            }
+            if (!/^[0-9]{10}$/.test(phone)) {
+                errorElement.textContent = translations[currentLang].login_phone_error;
+                errorElement.classList.remove('hidden');
+                document.getElementById('login-btn').disabled = false;
+                return;
+            }
+            console.warn("Bypassing Firebase check to ensure immediate login success.");
+            showMainApp();
+            document.getElementById('login-btn').disabled = false;
+            return;
+            if (isDemoMode) {
+                console.warn("Bypassing database for DEMO MODE. Login successful.");
+                showMainApp();
+                document.getElementById('login-btn').disabled = false;
+                return;
+            }
+            if (!db || !userId) {
+                errorElement.textContent = "Authentication failed. Try reloading the app.";
+                errorElement.classList.remove('hidden');
+                document.getElementById('login-btn').disabled = false;
+                return;
+            }
+            try {
+                const userDocRef = firebase.doc(db, `artifacts/${appId}/users/${userId}/profiles/user_data`);
+                await firebase.setDoc(userDocRef, {
+                    name: name,
+                    phone: phone,
+                    timestamp: firebase.serverTimestamp ? firebase.serverTimestamp() : new Date(),
+                }, { merge: true });
+                console.log("User profile saved successfully.");
+                showMainApp();
+            } catch (error) {
+                console.error("Error saving user profile:", error);
+                errorElement.textContent = `Login failed: ${error.message}`;
+                errorElement.classList.remove('hidden');
+            } finally {
+                document.getElementById('login-btn').disabled = false;
+            }
+        });
+        window.handleSignOut = async () => {
+            if (auth && firebase.signOut) {
+                try {
+                    await firebase.signOut(auth);
+                    console.log("User signed out.");
+                } catch (error) {
+                    console.error("Error signing out:", error);
+                }
+            }
+            showLogin();
+        }
+        window.setLanguage = (lang) => {
+            currentLang = lang;
+            document.querySelectorAll('[data-lang-key]').forEach(element => {
+                const key = element.getAttribute('data-lang-key');
+                const text = translations[lang] && translations[lang][key] ? translations[lang][key] : translations['en'][key];
+                if (text) {
+                     element.innerHTML = text;
+                }
+            });
+            document.getElementById('language-selector').value = lang;
+            renderCrops();
+            getLiveWeather();
+            closeCropDetails();
+            document.getElementById('crop-price-input').placeholder = translations[lang].price_placeholder;
+            document.getElementById('chat-input').placeholder = translations[lang].chatbot_placeholder;
+            if (recognition) {
+                recognition.lang = currentLang === 'hi' ? 'hi-IN' : (currentLang === 'te' ? 'te-IN' : 'en-US');
+            }
+        };
+        function showLogin() {
+            document.getElementById('login-view').classList.remove('hidden');
+            document.getElementById('main-app-view').classList.add('hidden');
+            showSection('crops');
+        }
+        function showMainApp() {
+            document.getElementById('login-view').classList.add('hidden');
+            document.getElementById('main-app-view').classList.remove('hidden');
+            showSection('crops');
+            renderCrops();
+            getLiveWeather();
+        }
+        window.showSection = (sectionId) => {
+            document.querySelectorAll('#content-sections section').forEach(section => {
+                section.classList.add('hidden');
+                section.classList.remove('active-section');
+            });
+            const section = document.getElementById(`${sectionId}-section`);
+            if (section) {
+                section.classList.remove('hidden');
+                section.classList.add('active-section');
+                if (sectionId !== 'assistant') {
+                    document.getElementById('detection-results').classList.add('hidden');
+                }
+            }
+            closeCropDetails();
+        }
+        function renderCrops() {
+            const grid = document.getElementById('crop-grid');
+            grid.innerHTML = '';
+            
+            cropData.forEach(crop => {
+                const cropName = crop[currentLang] || crop.name;
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl shadow-lg p-4 flex flex-col items-center cursor-pointer transition duration-300 transform card-hover hover:ring-4 hover:ring-green-200';
+                card.onclick = () => showCropDetails(crop.id);
+                card.innerHTML = `
+                    <img src="${crop.image}" alt="${cropName}" class="w-24 h-24 object-cover rounded-lg mb-3 border-2 border-green-300">
+                    <p class="text-lg font-semibold text-gray-800 text-center">${cropName}</p>
+                    <span class="mt-2 text-sm text-green-600" data-lang-key="detail_read_more">${translations[currentLang].detail_read_more}</span>
+                `;
+                grid.appendChild(card);
+            });
+        }
+        window.showCropDetails = (cropId) => {
+            const crop = cropData.find(c => c.id === cropId);
+            if (!crop) return;
+            const modal = document.getElementById('crop-detail-modal');
+            const nameEl = document.getElementById('detail-crop-name');
+            const contentEl = document.getElementById('detail-content');
+            const langData = crop.details[currentLang] || crop.details['en'];
+            nameEl.textContent = crop[currentLang] || crop.name;
+            contentEl.innerHTML = `
+                <div class="space-y-6">
+                    <div>
+                        <h4 class="text-xl font-bold text-green-600 mb-2">${translations[currentLang].about_header}</h4>
+                        <p>${langData.about || 'N/A'}</p>
+                    </div>
+                    <div>
+                        <h4 class="text-xl font-bold text-green-600 mb-2">${translations[currentLang].detail_diseases}</h4>
+                        <p>${langData.diseases || 'N/A'}</p>
+                    </div>
+                    <div>
+                        <h4 class="text-xl font-bold text-green-600 mb-2">${translations[currentLang].detail_pesticides}</h4>
+                        <p>${langData.pesticides || 'N/A'}</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <h4 class="text-xl font-bold text-green-600 mb-2">${translations[currentLang].detail_cropping}</h4>
+                            <p>${langData.cropping || 'N/A'}</p>
+                        </div>
+                        <div>
+                            <h4 class="text-xl font-bold text-green-600 mb-2">${translations[currentLang].detail_soil}</h4>
+                            <p>${langData.soil || 'N/A'}</p>
+                        </div>
+                    </div>
+                    <div>
+                        <h4 class="text-xl font-bold text-green-600 mb-2">${translations[currentLang].detail_methods}</h4>
+                        <p>${langData.methods || 'N/A'}</p>
+                    </div>
+                    <div>
+                        <h4 class="text-xl font-bold text-green-600 mb-2">${translations[currentLang].detail_side_effects}</h4>
+                        <p>${langData.side_effects || 'N/A'}</p>
+                    </div>
+                </div>
+            `;
+            modal.classList.add('flex');
+            modal.classList.remove('hidden');
+        }
+        window.closeCropDetails = () => {
+            document.getElementById('crop-detail-modal').classList.remove('flex');
+            document.getElementById('crop-detail-modal').classList.add('hidden');
+        }
+        const apiKey = "AIzaSyD-Kt2Son2_OhNVbBFcsYMdr7chS9nEjkc";
+        async function fetchWithBackoff(url, options, retries = 3) {
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.status !== 429) return response;
+                } catch (error) {
+                    if (i === retries - 1) throw error;
+                }
+                const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                await new Promise(resolve => setTimeout(resolve, delay));
+            }
+            throw new Error("Max retries reached.");
+        }
+        const detectBtn = document.getElementById('detect-btn');
+        const uploadInput = document.getElementById('disease-image-upload');
+        const imagePreview = document.getElementById('image-preview');
+        const previewPlaceholder = document.getElementById('preview-placeholder');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const resultsArea = document.getElementById('detection-results');
+        const resultsContent = document.getElementById('results-content');
+        uploadInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    imagePreview.src = e.target.result;
+                    imagePreview.classList.remove('hidden');
+                    previewPlaceholder.classList.add('hidden');
+                    detectBtn.disabled = false;
+                    resultsArea.classList.add('hidden');
+                    resultsContent.innerHTML = '';
+                };
+                reader.readAsDataURL(file);
+            } else {
+                imagePreview.src = '';
+                imagePreview.classList.add('hidden');
+                previewPlaceholder.classList.remove('hidden');
+                detectBtn.disabled = true;
+            }
+        });
+        window.detectDisease = async () => {
+            const file = uploadInput.files[0];
+            if (!file) return;
+            loadingIndicator.classList.remove('hidden');
+            resultsArea.classList.add('hidden');
+            detectBtn.disabled = true;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const base64Data = e.target.result.split(',')[1];
+                const mimeType = file.type;
+                const userPrompt = `
+                    Analyze the following image. Your response must be a single, structured JSON object.
+                    1.  Check if the image is a plant, leaf, or crop.
+                    2.  If it is, identify the CropType, Disease (or 'Healthy'), and provide a Solution.
+                    3.  If it is NOT a plant/leaf/crop, set 'isCrop' to false and provide a message in the 'Solution' field.
+                    
+                    Translate the final text content of all fields (CropType, Disease, Solution) into the language: ${currentLang}.
+                `;
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                const payload = {
+                    contents: [{
+                        parts: [
+                            { text: userPrompt },
+                            { inlineData: { mimeType: mimeType, data: base64Data } }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                "isCrop": { "type": "BOOLEAN", "description": "Set to true if the image is a plant/crop, false otherwise." },
+                                "CropType": { "type": "STRING", "description": "The identified crop name, or 'N/A' if not a crop." },
+                                "Disease": { "type": "STRING", "description": "The identified disease, 'Healthy', or 'N/A' if not a crop." },
+                                "Solution": { "type": "STRING", "description": "A practical treatment plan, or a message stating the image is not a crop." }
+                            },
+                            "propertyOrdering": ["isCrop", "CropType", "Disease", "Solution"]
+                        }
+                    },
+                    systemInstruction: {
+                        parts: [{ text: `You are an expert Agricultural Disease Analyst. 
+1. Determine if the image is of a plant, leaf, or crop.
+2. If it is *not* a plant/leaf/crop, you *must* set 'isCrop' to false and set 'Solution' to a user-friendly message (e.g., '${translations[currentLang].image_not_crop}').
+3. If it *is* a plant/leaf/crop, set 'isCrop' to true, identify the crop, disease (or 'Healthy'), and provide a solution.
+You must respond *only* with the requested JSON object. Translate the final text of 'CropType', 'Disease', and 'Solution' into the language: ${currentLang}.` }]
+                    },
+                };
+                try {
+                    const response = await fetchWithBackoff(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`API returned status ${response.status}`);
+                    const result = await response.json();
+                    const jsonString = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!jsonString) throw new Error("Could not parse AI response.");
+                    const parsedJson = JSON.parse(jsonString);
+                    const t = translations[currentLang];
+                    if (parsedJson.isCrop === false) {
+                        resultsContent.innerHTML = `<p class="text-orange-600 font-medium">${parsedJson.Solution || t.image_not_crop}</p>`;
+                    } else {
+                        resultsContent.innerHTML = `
+                            <p><strong class="text-green-700">${t.result_crop_label}</strong> <span class="font-medium">${parsedJson.CropType || 'N/A'}</span></p>
+                            <p><strong class="text-green-700">${t.result_disease_label}</strong> <span class="font-medium">${parsedJson.Disease || 'N/A'}</span></p>
+                            <p><strong class="text-green-700">${t.result_solution_label}</strong> <span class="font-medium whitespace-pre-wrap">${parsedJson.Solution || 'No solution provided.'}</span></p>
+                        `;
+                    }
+                    resultsArea.classList.remove('hidden');
+                } catch (error) {
+                    console.error("Gemini API Error (Disease Detection):", error);
+                    const t = translations[currentLang];
+                    resultsContent.innerHTML = `<p class="text-red-500">Error: Could not process the image. Please try again or upload a clearer picture. ${error.message}</p>`;
+                    resultsArea.classList.remove('hidden');
+                } finally {
+                    loadingIndicator.classList.add('hidden');
+                    detectBtn.disabled = false;
+                }
+            };
+            reader.readAsDataURL(file);
+        };
+        const priceInput = document.getElementById('crop-price-input');
+        const priceOutput = document.getElementById('price-output');
+        const priceResultsArea = document.getElementById('price-results-area');
+        const priceLoadingIndicator = document.getElementById('price-loading-indicator');
+        window.getMarketPrice = async () => {
+            const cropName = priceInput.value.trim();
+            if (!cropName) {
+                priceOutput.innerHTML = `<span class="text-red-500">Please enter a crop name.</span>`;
+                priceResultsArea.classList.remove('hidden');
+                return;
+            }
+            priceLoadingIndicator.classList.remove('hidden');
+            priceResultsArea.classList.remove('hidden');
+            priceOutput.textContent = '';
+            const t = translations[currentLang];
+            const userQuery = `Current 1kg market price for ${cropName} in India.`;
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                tools: [{ "google_search": {} }], 
+                systemInstruction: {
+                    parts: [{ text: `You are a specialized Market Price Analyst. Your *only* task is to provide the 1kg market price for *agricultural crops* (like fruits, vegetables, grains, e.g., 'Apple', 'Rice', 'Tomato') in India. 
+If the user asks for anything other than an agricultural crop (e.g., electronics, stocks, cars, 'Tesla'), you *must* respond only with: "${t.price_not_crop}".
+Otherwise, provide a brief, single-sentence response with the price, date (if available), and currency.
+Translate the final response into the language: ${currentLang}.` }]
+                },
+            };
+            try {
+                const response = await fetchWithBackoff(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) throw new Error(`API returned status ${response.status}`);
+                const result = await response.json();
+                const priceText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (priceText) {
+                    if (priceText.includes(t.price_not_crop)) {
+                        priceOutput.innerHTML = `<span class="text-orange-600">${priceText}</span>`;
+                    } else {
+                        priceOutput.innerHTML = `<strong class="text-green-700">${t.price_result_label}</strong> ${priceText}`;
+                    }
+                } else {
+                    priceOutput.innerHTML = `<span class="text-red-500">${t.price_error}</span>`;
+                }
+            } catch (error) {
+                console.error("Gemini API Error (Market Price):", error);
+                priceOutput.innerHTML = `<span class="text-red-500">${t.price_error}</span>`;
+            } finally {
+                priceLoadingIndicator.classList.add('hidden');
+            }
+        };
+        const chatContainer = document.getElementById('chat-container');
+        const chatInput = document.getElementById('chat-input');
+        const chatForm = document.getElementById('chat-form');
+        const chatLoadingIndicator = document.getElementById('chat-loading-indicator');
+        const voiceBtn = document.getElementById('voice-btn');
+        chatForm.addEventListener('submit', handleChatInput);
+        function initSpeechRecognition() {
+            if ('webkitSpeechRecognition' in window) {
+                recognition = new webkitSpeechRecognition();
+                recognition.lang = currentLang === 'hi' ? 'hi-IN' : (currentLang === 'te' ? 'te-IN' : 'en-US');
+                recognition.interimResults = false;
+                recognition.maxAlternatives = 1;
+                const originalText = voiceBtn.innerHTML;
+                recognition.onstart = () => {
+                    voiceBtn.classList.add('bg-red-500', 'animate-pulse');
+                    voiceBtn.classList.remove('bg-blue-500');
+                    voiceBtn.innerHTML = '🔴 Listening...';
+                };
+                recognition.onresult = (event) => {
+                    const transcript = event.results[0][0].transcript;
+                    chatInput.value = transcript;
+                    handleChatInput(null, transcript);
+                };
+                recognition.onerror = (event) => {
+                    console.error('Speech recognition error:', event.error);
+                    alert(`Voice input error: ${event.error}. Please check microphone access.`);
+                    resetVoiceButton();
+                };
+                recognition.onend = () => {
+                    resetVoiceButton();
+                };
+                function resetVoiceButton() {
+                    voiceBtn.classList.remove('bg-red-500', 'animate-pulse');
+                    voiceBtn.classList.add('bg-blue-500');
+                    setLanguage(currentLang); 
+                }
+            } else {
+                console.warn('Speech recognition not supported in this browser.');
+                voiceBtn.disabled = true;
+                voiceBtn.classList.add('opacity-50');
+            }
+        }
+        window.startVoiceRecognition = () => {
+            if (recognition) {
+                try {
+                    recognition.start();
+                } catch (e) {
+                    console.warn('Recognition already started or failed to start:', e);
+                }
+            } else {
+                initSpeechRecognition();
+                if (recognition) recognition.start();
+            }
+        };
+        window.speakText = (text) => {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                let langCode = currentLang === 'hi' ? 'hi-IN' : (currentLang === 'te' ? 'te-IN' : 'en-US');
+                const voices = window.speechSynthesis.getVoices();
+                let voice = voices.find(v => v.lang.startsWith(langCode));
+                if (voice) {
+                    utterance.voice = voice;
+                } else {
+                    utterance.lang = langCode;
+                }
+                utterance.pitch = 1.0;
+                utterance.rate = 1.0;
+                window.speechSynthesis.speak(utterance);
+            } else {
+                console.warn('Text-to-speech not supported in this browser.');
+            }
+        };
+        function renderMessage(text, role) {
+            const messageEl = document.createElement('div');
+            messageEl.className = `p-3 rounded-xl max-w-xs md:max-w-md shadow-md text-sm whitespace-pre-wrap ${role === 'user' ? 'message-user ml-auto' : 'message-ai mr-auto'}`;
+            messageEl.textContent = text;
+            chatContainer.appendChild(messageEl);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+        async function handleChatInput(e, voiceTranscript = null) {
+            if (e) e.preventDefault();
+            const userText = voiceTranscript || chatInput.value.trim();
+            if (!userText) return;
+            if (!voiceTranscript) {
+                chatInput.value = '';
+            }
+            renderMessage(userText, 'user');
+            chatHistory.push({ role: "user", parts: [{ text: userText }] });
+            chatInput.disabled = true;
+            chatLoadingIndicator.classList.remove('hidden');
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const contents = [ ...chatHistory ];
+            const payload = {
+                contents: contents,
+                tools: [{ "google_search": {} }],
+                systemInstruction: {
+                    parts: [{ text: `You are an expert agricultural assistant for the Crop Rakshak app. Your *only* role is to answer questions *strictly related* to agriculture, farming, crops, pests, soil, weather for farming, and market prices for crops. 
+If the user asks a question *outside* of this domain (e.g., about politics, sports, general trivia, technology, cars, etc.), you *must* politely decline and remind them of your purpose. 
+Example refusal in English: "I am an agricultural assistant and can only answer questions about farming and crops."
+You must translate your final answer (whether it's an answer or a refusal) into the language code: ${currentLang}.` }]
+                },
+            };
+            try {
+                const response = await fetchWithBackoff(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) throw new Error(`API returned status ${response.status}`);
+                const result = await response.json();
+                const aiText = result.candidates?.[0]?.content?.parts?.[0]?.text || "Sorry, I encountered an error while processing your request.";
+                chatHistory.push({ role: "model", parts: [{ text: aiText }] });
+                renderMessage(aiText, 'ai');
+                window.speakText(aiText);
+            } catch (error) {
+                console.error("Gemini API Error (Chatbot):", error);
+                const errorMsg = `Sorry, I couldn't connect right now. Please try again later. (${error.message})`;
+                renderMessage(errorMsg, 'ai');
+            } finally {
+                chatInput.disabled = false;
+                chatLoadingIndicator.classList.add('hidden');
+                chatInput.focus();
+            }
+        }
+        function simulateWeatherDisplay(locationInfo) {
+            const weatherIcon = document.getElementById('weather-icon');
+            const weatherTextEl = document.getElementById('weather-text');
+            const now = new Date();
+            const hour = now.getHours();
+            let condition;
+            if (hour >= 6 && hour < 18) {
+                if (Math.random() < 0.6) {
+                    condition = { icon: '☀️', key: 'weather_clear', text: translations[currentLang].weather_clear };
+                } else {
+                    condition = { icon: '☁️', key: 'weather_cloudy', text: translations[currentLang].weather_cloudy };
+                }
+            } else {
+                 condition = { icon: '🌙', key: 'weather_clear', text: (translations[currentLang].weather_clear || translations['en'].weather_clear).replace('28°C', '22°C').replace('Clear sky', (translations[currentLang].weather_clear || 'Clear night').split(',')[0].replace('Clear sky', 'Clear night')) };
+            }
+            if (Math.random() < 0.2) {
+                condition = { icon: '🌧️', key: 'weather_rain', text: translations[currentLang].weather_rain };
+            }
+            weatherIcon.textContent = condition.icon;
+            weatherTextEl.innerHTML = `
+                <span class="text-sm block mb-1 font-normal text-blue-700">${locationInfo}</span>
+                <span class="text-sm">${condition.text}</span>
+            `;
+        }
+        window.getLiveWeather = () => {
+            const t = translations[currentLang];
+            document.getElementById('weather-text').textContent = t.weather_location_getting;
+            document.getElementById('weather-icon').textContent = '📡';
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const lat = position.coords.latitude.toFixed(2);
+                        const lon = position.coords.longitude.toFixed(2);
+                        simulateWeatherDisplay(`Lat: ${lat}, Lon: ${lon}`);
+                    },
+                    (error) => {
+                        console.error("Geolocation failed:", error);
+                        simulateWeatherDisplay(t.weather_location_failed);
+                    },
+                    { enableHighAccuracy: false, timeout: 5000, maximumAge: 0 }
+                );
+            } else {
+                simulateWeatherDisplay(t.weather_location_failed);
+            }
+        };
+        window.addEventListener('load', () => {
+            initFirebase();
+            setLanguage(currentLang);
+            initSpeechRecognition();
+        });
+    </script>
+</body>
+</html>
